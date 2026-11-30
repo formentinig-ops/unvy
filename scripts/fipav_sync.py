@@ -12,6 +12,8 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -53,10 +55,22 @@ def gym_id(nome):
     return "f" + hashlib.md5(nome.encode()).hexdigest()[:6]
 
 
-def fetch():
+class PortaleNonRaggiungibile(Exception):
+    pass
+
+
+def fetch(tentativi=3):
+    """Scarica la pagina; il portale a volte è lento (es. sabato sera): riprova prima di arrendersi."""
     req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (UNVY team app)"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode("utf-8", "replace")
+    for i in range(tentativi):
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                return r.read().decode("utf-8", "replace")
+        except (OSError, urllib.error.URLError) as e:
+            print(f"Tentativo {i + 1}/{tentativi} fallito: {e}")
+            if i < tentativi - 1:
+                time.sleep(15 * (i + 1))
+    raise PortaleNonRaggiungibile()
 
 
 def parse(s):
@@ -109,7 +123,12 @@ def build(gare, cl):
 
 
 def main():
-    s = open(sys.argv[1], encoding="utf-8", errors="replace").read() if len(sys.argv) > 1 else fetch()
+    try:
+        s = open(sys.argv[1], encoding="utf-8", errors="replace").read() if len(sys.argv) > 1 else fetch()
+    except PortaleNonRaggiungibile:
+        # problema temporaneo del portale: niente errore, ci riprova il giro successivo
+        print("::warning::Portale FIPAV non raggiungibile, riprovo al prossimo controllo.")
+        return
     gare, cl = parse(s)
     if len(gare) < 50 or len(cl) < 6:
         sys.exit("Pagina FIPAV non riconosciuta: %d gare, %d squadre. Non aggiorno." % (len(gare), len(cl)))
