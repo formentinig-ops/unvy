@@ -586,6 +586,17 @@ begin
     end if;
   end loop;
 
+  -- martedì alle 10: promemoria personale a chi deve portare la pizza quel giorno
+  if extract(isodow from loc) = 2 and loc::time >= '10:00' and loc::time < '10:30'
+     and not exists (select 1 from pizza_skip where pizza_skip.d = loc::date)
+     and not exists (select 1 from training_ex where training_ex.d = loc::date and annullato) then
+    select pd.p, pd.mot into dz from pizza_due pd order by pd.ord limit 1;
+    if dz.p is not null and _mark('pizzame:' || loc::date) then
+      perform _enqueue('pizzaMe', dz.p, 'Stasera tocca a te la pizza! 🍕',
+        'Ricordati: 5 mezzi metri (4 farciti e 1 margherita), 75 €. Motivo: ' || dz.mot || '.'); n := n + 1;
+    end if;
+  end if;
+
   -- la sera prima: promemoria partite di domani e pizza
   if extract(hour from loc) < 18 or extract(hour from loc) >= 23 then return n; end if;
   tom := loc::date + 1;
