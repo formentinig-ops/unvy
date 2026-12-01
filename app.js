@@ -207,7 +207,7 @@ function evBody(e){
   if(e.k==='a'){const g=gym(FIP.home),mod=can('partite')&&e.d?` <button class="btn sm ghost" data-a="tr" data-v="${e.d}">Modifica</button>`:'';
     if(e.off)return `<div><span class="tag x">Allenamento annullato</span><div class="evt num" style="text-decoration:line-through;opacity:.6">${e.ini} – ${e.fine}</div>${e.ex&&e.ex.nota?`<div class="mute small">${esc(e.ex.nota)}</div>`:''}${mod}</div>`;
     return `<div><span class="tag">Allenamento</span>${e.ex?'<span class="tag a">Orario speciale</span>':''}<div class="evt num">${e.ini} – ${e.fine}</div><div class="mute small">${esc(g.nome)}${e.ex&&e.ex.nota?' · '+esc(e.ex.nota):' · arrivo entro 20:45'}</div>${goBtn(g)}${mod}</div>`}
-  const z=e.z;return `<div><span class="tag x">Pizza</span><div class="evt">Paga ${esc(P(z.p).sopr)}</div><div class="mute small">${esc(z.why)} · 75 € · 5 mezzi metri</div></div>`;
+  const z=e.z;return `<div><span class="tag x">Pizza</span><div class="evt">Paga ${esc(P(z.p).sopr)}</div><div class="mute small">${esc(z.why)} · 70 € · 5 mezzi metri</div></div>`;
 }
 const whenBox=d=>{const x=parse(d);return `<div class="when"><span>${GG[x.getDay()]}</span><b>${x.getDate()}</b><span>${MM[x.getMonth()]}</span></div>`};
 function matchCard(m){return `<div class="ev">${whenBox(m.d)}${evBody({k:'m',m})}</div>`}
@@ -227,7 +227,7 @@ V.home=()=>{
   <h2>Prossima partita</h2>${(()=>{const u=FIP.cl.find(c=>c.sq.startsWith('Univolley'));return u?`<p class="mute" style="margin:-6px 0 10px">In classifica: <b style="color:var(--ink)">${u.pos}° posto · ${u.pt} punti</b> <button class="link" style="display:inline;padding:0;margin:0" data-a="camp">Vedi</button></p>`:''})()}
   <div class="card">${nm?matchCard(nm):'<div class="empty">Nessuna partita in calendario</div>'}</div>
   <h2>Prossima pizza</h2>
-  ${z?`<button class="card ev" style="width:100%;text-align:left" data-a="pztab">${whenBox(z.d)}<div><span class="tag x">${esc(z.why)}</span><div class="evt">Paga ${esc(P(z.p).sopr)}</div><div class="mute small">75 € · 5 mezzi metri</div></div></button>`:'<div class="card empty">Nessuno deve la pizza. Per ora.</div>'}`;
+  ${z?`<button class="card ev" style="width:100%;text-align:left" data-a="pztab">${whenBox(z.d)}<div><span class="tag x">${esc(z.why)}</span><div class="evt">Paga ${esc(P(z.p).sopr)}</div><div class="mute small">70 € · 5 mezzi metri</div></div></button>`:'<div class="card empty">Nessuno deve la pizza. Per ora.</div>'}`;
 };
 function myBox(){
   const me=ME();if(me.stato==='fuori')return '';

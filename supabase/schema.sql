@@ -613,7 +613,7 @@ begin
     for dz in select pd.id, pd.p, pd.mot from pizza_due pd where pd.d = loc::date order by pd.ord loop
       if _mark('pizzame:' || dz.id) then
         perform _enqueue('pizzaMe', dz.p, 'Stasera tocca a te la pizza! 🍕',
-          'Ricordati: 5 mezzi metri (4 farciti e 1 margherita), 75 €. Motivo: ' || dz.mot || '.'); n := n + 1;
+          'Ricordati: 5 mezzi metri (4 farciti e 1 margherita), 70 €. Motivo: ' || dz.mot || '.'); n := n + 1;
       end if;
     end loop;
   end if;

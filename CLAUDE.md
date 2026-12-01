@@ -83,7 +83,7 @@ L'anteprima usa `scripts/preview_mock.js` (finto backend in memoria): niente PIN
 - **Niente proposte** nell'app: le X si discutono a voce e le assegna solo chi ha il permesso `x` (decisione dell'Admin).
 - Il pulsante "Assegna" gestisce X, Jolly e Pizze (le pizze con il permesso `pizza`).
 - Stato partecipazione: `gioca`, `esonerato` (quota 150 €, resta in classifica), `fuori` (staff). Le multe si pagano a fine anno, fuori dall'app.
-- **Pizza**: di solito il martedì dopo l'allenamento, 75 €. Solo per motivi del regolamento (compleanno, laurea, esordio, assenza a partita…).
+- **Pizza**: di solito il martedì dopo l'allenamento, 70 €. Solo per motivi del regolamento (compleanno, laurea, esordio, assenza a partita…).
   **Ogni pizza ha la sua data** (`pizza_due.d`), scelta con il calendario quando si aggiunge (proposta: primo martedì libero) e modificabile
   ("Cambia data", azione `pizza_date`). Le date non scalano da sole: se l'allenamento è annullato l'app lo segnala e la data si cambia a mano.
   Notifiche: sera prima a tutti (dalle 18), alle 10 del giorno solo a chi la porta. Nessuna rotazione.
