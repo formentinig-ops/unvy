@@ -83,15 +83,17 @@ L'anteprima usa `scripts/preview_mock.js` (finto backend in memoria): niente PIN
 - **Niente proposte** nell'app: le X si discutono a voce e le assegna solo chi ha il permesso `x` (decisione dell'Admin).
 - Il pulsante "Assegna" gestisce X, Jolly e Pizze (le pizze con il permesso `pizza`).
 - Stato partecipazione: `gioca`, `esonerato` (quota 150 €, resta in classifica), `fuori` (staff). Le multe si pagano a fine anno, fuori dall'app.
-- **Pizza**: il martedì dopo l'allenamento, 75 €. Solo per motivi del regolamento (compleanno, laurea, esordio, assenza a partita…),
-  coda in ordine di inserimento, un martedì per pizza; martedì saltabili. Nessuna rotazione.
+- **Pizza**: di solito il martedì dopo l'allenamento, 75 €. Solo per motivi del regolamento (compleanno, laurea, esordio, assenza a partita…).
+  **Ogni pizza ha la sua data** (`pizza_due.d`), scelta con il calendario quando si aggiunge (proposta: primo martedì libero) e modificabile
+  ("Cambia data", azione `pizza_date`). Le date non scalano da sole: se l'allenamento è annullato l'app lo segnala e la data si cambia a mano.
+  Notifiche: sera prima a tutti (dalle 18), alle 10 del giorno solo a chi la porta. Nessuna rotazione.
 - Allenamenti: lun 20:30–22:30, mar 20:45–22:45, gio 20:30–22:30, nella palestra di casa (la prima in `fipav.json`, campo `home`).
 
 ## Scelte di interfaccia già decise (non cambiarle senza chiedere)
 - Scheda X: Classifica, Movimenti, Statistiche (motivi che portano più cassa, chi prende più X ogni mese); in fondo riepilogo "chi deve quanto" e link al regolamento.
 - Impostazioni: sotto il profilo, solo per l'Admin, backup completo (.json) ed elenco X per Excel (.csv).
 - Assegna → menù motivi: in fondo "+ Nuova X…" / "+ Nuovo Jolly…" (azione `cat_add`, gruppo "Altre X"). Una X si corregge dalla sua scheda ("Modifica", azione `entry_edit`).
-- Allenamenti: eccezioni in `training_ex` (annullato / orario diverso / extra), gestite da chi ha `partite`; se il martedì è annullato la pizza scala.
+- Allenamenti: eccezioni in `training_ex` (annullato / orario diverso / extra), gestite da chi ha `partite`; se c'è una pizza in un giorno con allenamento annullato l'app avvisa di cambiare data.
 - Home: box "Le tue X" prima della Classifica X.
 - Funzioni scartate dall'Admin (non riproporle): registro delle modifiche, pizza automatica per i compleanni, disponibilità alle partite, assegnazione rapida in allenamento.
 - Colori: nero, bianco, verde acqua (liberi) come accento; rosso solo per le X. Font Archivo.

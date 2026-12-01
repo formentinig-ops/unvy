@@ -75,6 +75,21 @@ create table if not exists pizza_due (
   p text not null references people(id) on delete cascade,
   mot text not null
 );
+-- ogni pizza ha la sua data (prima erano in coda sui martedì liberi)
+alter table pizza_due add column if not exists d date;
+do $$
+declare r record; t date := current_date + ((2 - extract(isodow from current_date)::int + 7) % 7);
+begin
+  for r in select id from pizza_due where d is null order by ord loop
+    while exists (select 1 from pizza_skip where pizza_skip.d = t)
+       or exists (select 1 from training_ex where training_ex.d = t and annullato)
+       or exists (select 1 from pizza_due where pizza_due.d = t) loop
+      t := t + 7;
+    end loop;
+    update pizza_due set d = t where id = r.id;
+    t := t + 7;
+  end loop;
+end $$;
 
 create table if not exists pizza_hist (
   id uuid primary key default gen_random_uuid(),
@@ -206,7 +221,7 @@ begin
     'training', coalesce((select jsonb_object_agg(d::text, jsonb_build_object('annullato', annullato, 'ini', ini, 'fine', fine, 'nota', nota)) from training_ex), '{}'::jsonb),
     'push', coalesce((select jsonb_agg(jsonb_build_object('endpoint', endpoint, 'prefs', prefs)) from push_subs where p = me.id), '[]'::jsonb),
     'pizza', jsonb_build_object(
-      'due', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'p', p, 'mot', mot) order by ord) from pizza_due), '[]'::jsonb),
+      'due', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'p', p, 'mot', mot, 'd', d) order by d, ord) from pizza_due), '[]'::jsonb),
       'hist', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'p', p, 'mot', mot, 'd', d) order by d) from pizza_hist), '[]'::jsonb),
       'skip', coalesce((select jsonb_object_agg(d::text, true) from pizza_skip), '{}'::jsonb))
   );
@@ -449,7 +464,13 @@ begin
   elsif a = 'pizza_add' then
     if not can_pz then raise exception 'PERMESSO'; end if;
     if not exists (select 1 from people where id = x->>'p') then raise exception 'DATI'; end if;
-    insert into pizza_due(p, mot) values (x->>'p', left(x->>'mot', 80));
+    if (x->>'d') is null then raise exception 'DATI'; end if;
+    insert into pizza_due(p, mot, d) values (x->>'p', left(x->>'mot', 80), (x->>'d')::date);
+
+  elsif a = 'pizza_date' then
+    if not can_pz then raise exception 'PERMESSO'; end if;
+    if (x->>'d') is null then raise exception 'DATI'; end if;
+    update pizza_due set d = (x->>'d')::date where id = (x->>'id')::uuid;
 
   elsif a = 'pizza_del' then
     if not can_pz then raise exception 'PERMESSO'; end if;
@@ -457,9 +478,9 @@ begin
 
   elsif a = 'pizza_paid' then
     if not can_pz then raise exception 'PERMESSO'; end if;
-    delete from pizza_due where id = (x->>'id')::uuid returning p, mot into r;
+    delete from pizza_due where id = (x->>'id')::uuid returning p, mot, d into r;
     if r.p is not null then
-      insert into pizza_hist(p, mot, d) values (r.p, r.mot, least(coalesce((x->>'d')::date, current_date), current_date));
+      insert into pizza_hist(p, mot, d) values (r.p, r.mot, least(coalesce(r.d, current_date), current_date));
     end if;
 
   elsif a = 'pizza_skip' then
@@ -586,15 +607,15 @@ begin
     end if;
   end loop;
 
-  -- martedì alle 10: promemoria personale a chi deve portare la pizza quel giorno
-  if extract(isodow from loc) = 2 and loc::time >= '10:00' and loc::time < '10:30'
-     and not exists (select 1 from pizza_skip where pizza_skip.d = loc::date)
+  -- il giorno della pizza alle 10: promemoria personale a chi deve portarla
+  if loc::time >= '10:00' and loc::time < '10:30'
      and not exists (select 1 from training_ex where training_ex.d = loc::date and annullato) then
-    select pd.p, pd.mot into dz from pizza_due pd order by pd.ord limit 1;
-    if dz.p is not null and _mark('pizzame:' || loc::date) then
-      perform _enqueue('pizzaMe', dz.p, 'Stasera tocca a te la pizza! 🍕',
-        'Ricordati: 5 mezzi metri (4 farciti e 1 margherita), 75 €. Motivo: ' || dz.mot || '.'); n := n + 1;
-    end if;
+    for dz in select pd.id, pd.p, pd.mot from pizza_due pd where pd.d = loc::date order by pd.ord loop
+      if _mark('pizzame:' || dz.id) then
+        perform _enqueue('pizzaMe', dz.p, 'Stasera tocca a te la pizza! 🍕',
+          'Ricordati: 5 mezzi metri (4 farciti e 1 margherita), 75 €. Motivo: ' || dz.mot || '.'); n := n + 1;
+      end if;
+    end loop;
   end if;
 
   -- la sera prima: promemoria partite di domani e pizza
@@ -611,12 +632,11 @@ begin
       perform _enqueue('prom', null, 'Domani si gioca', _mtitle(m.avv, m.casa) || ' · ore ' || m.ora || coalesce(' · ' || _gymname(m.gym), '')); n := n + 1;
     end if;
   end loop;
-  if extract(isodow from tom) = 2 and not exists (select 1 from pizza_skip where pizza_skip.d = tom)
-     and not exists (select 1 from training_ex where training_ex.d = tom and annullato) then
-    select pd.p, pd.mot, pe.nome || ' ' || pe.cognome as chi into dz
-    from pizza_due pd join people pe on pe.id = pd.p order by pd.ord limit 1;
-    if dz.p is not null and _mark('pizza:' || tom) then
-      perform _enqueue('pizza', null, 'Domani pizza! 🍕', 'Paga ' || dz.chi || ' (' || dz.mot || ')'); n := n + 1;
+  if not exists (select 1 from training_ex where training_ex.d = tom and annullato) then
+    select string_agg(pe.nome || ' ' || pe.cognome || ' (' || pd.mot || ')', ', ' order by pd.ord) as chi into dz
+    from pizza_due pd join people pe on pe.id = pd.p where pd.d = tom;
+    if dz.chi is not null and _mark('pizza:' || tom) then
+      perform _enqueue('pizza', null, 'Domani pizza! 🍕', 'Paga ' || dz.chi); n := n + 1;
     end if;
   end if;
   return n;

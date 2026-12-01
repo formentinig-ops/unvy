@@ -37,7 +37,7 @@
           .sort((a, b) => (a.staff - b.staff) || a.cognome.localeCompare(b.cognome)),
         cats: DB.cats.filter(c => c.attiva !== false).sort((a, b) => (b.t.localeCompare(a.t)) || a.ord - b.ord),
         entries: [...DB.entries].sort((a, b) => b.d.localeCompare(a.d) || String(b.ts).localeCompare(String(a.ts))),
-        gyms: DB.gyms, matches: DB.matches, training: DB.training, push: [], pizza: DB.pizza,
+        gyms: DB.gyms, matches: DB.matches, training: DB.training, push: [], pizza: { ...DB.pizza, due: [...DB.pizza.due].sort((a, b) => String(a.d).localeCompare(String(b.d))) },
       };
     },
     get_doc({ tok }) { if (!DB.sess[tok]) fail('SESSIONE'); return window.UNVY_DOC || null; },
@@ -81,10 +81,11 @@
         case 'match_del': need('partite'); DB.matches = DB.matches.filter(m => m.id !== x.id); break;
         case 'training_set': need('partite'); DB.training[x.d] = { annullato: !!x.annullato, ini: x.ini, fine: x.fine, nota: x.nota || '' }; break;
         case 'training_del': need('partite'); delete DB.training[x.d]; break;
-        case 'pizza_add': need('pizza'); DB.pizza.due.push({ id: uid(), p: x.p, mot: x.mot }); break;
+        case 'pizza_add': need('pizza'); if (!x.d) fail('DATI'); DB.pizza.due.push({ id: uid(), p: x.p, mot: x.mot, d: x.d }); break;
+        case 'pizza_date': { need('pizza'); const z = DB.pizza.due.find(y => y.id === x.id); if (z) z.d = x.d; break; }
         case 'pizza_del': need('pizza'); DB.pizza.due = DB.pizza.due.filter(z => z.id !== x.id); break;
         case 'pizza_paid': { need('pizza'); const z = DB.pizza.due.find(y => y.id === x.id);
-          if (z) { DB.pizza.due = DB.pizza.due.filter(y => y.id !== x.id); DB.pizza.hist.push({ id: uid(), p: z.p, mot: z.mot, d: x.d < today() ? x.d : today() }); } break; }
+          if (z) { DB.pizza.due = DB.pizza.due.filter(y => y.id !== x.id); DB.pizza.hist.push({ id: uid(), p: z.p, mot: z.mot, d: (z.d && z.d < today()) ? z.d : today() }); } break; }
         case 'pizza_skip': need('pizza'); DB.pizza.skip[x.d] ? delete DB.pizza.skip[x.d] : (DB.pizza.skip[x.d] = true); break;
         case 'push_sub': case 'push_prefs': case 'push_unsub': case 'push_test': break;
         case 'logout': delete DB.sess[tok]; break;
