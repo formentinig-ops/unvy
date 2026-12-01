@@ -15,6 +15,11 @@
   const person = id => DB.people.find(p => p.id === id);
   const perms = p => (p.admin ? ALL : p.perms || []);
   class E extends Error {}
+  const plus7 = d => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + 7); return t.toISOString().slice(0, 10); };
+  function shiftFrom(d) {
+    DB.pizza.due.filter(z => z.d >= d && new Date(z.d + 'T12:00:00').getDay() === 2).forEach(z => {
+      let n = plus7(z.d); while ((DB.training[n] || {}).annullato) n = plus7(n); z.d = n; });
+  }
   const fail = m => { throw new E(m); };
 
   // Accesso automatico come Admin, così l'anteprima si apre già dentro l'app.
@@ -81,11 +86,14 @@
         case 'match_del': need('partite'); DB.matches = DB.matches.filter(m => m.id !== x.id); break;
         case 'training_set': need('partite'); DB.training[x.d] = { annullato: !!x.annullato, ini: x.ini, fine: x.fine, nota: x.nota || '' }; break;
         case 'training_del': need('partite'); delete DB.training[x.d]; break;
-        case 'pizza_add': need('pizza'); if (!x.d) fail('DATI'); DB.pizza.due.push({ id: uid(), p: x.p, mot: x.mot, d: x.d }); break;
+        case 'pizza_add': need('pizza'); if (!x.d) fail('DATI');
+          if (x.shift && DB.pizza.due.some(z => z.d === x.d)) shiftFrom(x.d);
+          DB.pizza.due.push(x.colletta ? { id: uid(), p: null, mot: 'Colletta', d: x.d, colletta: true } : { id: uid(), p: x.p, mot: x.mot, d: x.d }); break;
+        case 'pizza_shift': need('pizza'); shiftFrom(x.d); break;
         case 'pizza_date': { need('pizza'); const z = DB.pizza.due.find(y => y.id === x.id); if (z) z.d = x.d; break; }
         case 'pizza_del': need('pizza'); DB.pizza.due = DB.pizza.due.filter(z => z.id !== x.id); break;
         case 'pizza_paid': { need('pizza'); const z = DB.pizza.due.find(y => y.id === x.id);
-          if (z) { DB.pizza.due = DB.pizza.due.filter(y => y.id !== x.id); DB.pizza.hist.push({ id: uid(), p: z.p, mot: z.mot, d: (z.d && z.d < today()) ? z.d : today() }); } break; }
+          if (z) { DB.pizza.due = DB.pizza.due.filter(y => y.id !== x.id); DB.pizza.hist.push({ id: uid(), p: z.p, mot: z.mot, colletta: !!z.colletta, d: (z.d && z.d < today()) ? z.d : today() }); } break; }
         case 'pizza_skip': need('pizza'); DB.pizza.skip[x.d] ? delete DB.pizza.skip[x.d] : (DB.pizza.skip[x.d] = true); break;
         case 'push_sub': case 'push_prefs': case 'push_unsub': case 'push_test': break;
         case 'logout': delete DB.sess[tok]; break;

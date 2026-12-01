@@ -174,9 +174,11 @@ const goBtn=g=>`<a class="go" href="${esc(mapsUrl(g.addr))}" target="_blank" rel
 
 /* pizze: ognuna ha la sua data */
 const trOff=d=>!!((S.training||{})[d]||{}).annullato;
+const pzName=z=>z.colletta?'Colletta':P(z.p).sopr;
 function pizzaSched(){
-  return [...S.pizza.due].filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>({d:x.d,p:x.p,why:x.mot,id:x.id,off:trOff(x.d),late:x.d<T}));
+  return [...S.pizza.due].filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>({d:x.d,p:x.p,why:x.colletta?'5 € a testa':x.mot,colletta:!!x.colletta,id:x.id,off:trOff(x.d),late:x.d<T}));
 }
+const nextTue=d=>{let t=add(parse(d),1);t=add(t,(2-t.getDay()+7)%7);while(trOff(iso(t)))t=add(t,7);return iso(t)};
 /* primo martedì libero a partire da una data (nessuna pizza e allenamento non annullato) */
 function freeTuesday(from,taken){
   let t=parse(from||T);t=add(t,(2-t.getDay()+7)%7);
@@ -196,7 +198,7 @@ function evs(k){
   else if(ex&&ex.ini)it.push({k:'a',ini:ex.ini,fine:ex.fine||plus(ex.ini,120),d:k,ex});
   else if(TR[wd])it.push({k:'a',ini:TR[wd][0],fine:TR[wd][1],d:k});
   PZ.filter(z=>z.d===k).forEach(z=>it.push({k:'z',ini:'22:45',fine:'23:30',z}));
-  S.pizza.hist.filter(h=>h.d===k).forEach(h=>it.push({k:'z',ini:'22:45',fine:'23:30',z:{d:k,p:h.p,why:h.mot+' · pagata'}}));
+  S.pizza.hist.filter(h=>h.d===k).forEach(h=>it.push({k:'z',ini:'22:45',fine:'23:30',z:{d:k,p:h.p,colletta:h.colletta,why:(h.colletta?'5 € a testa':h.mot)+' · pagata'}}));
   return it.sort((a,b)=>a.ini.localeCompare(b.ini));
 }
 const mTitle=m=>m.casa?'UNVY – '+m.avv:m.avv+' – UNVY';
@@ -207,7 +209,7 @@ function evBody(e){
   if(e.k==='a'){const g=gym(FIP.home),mod=can('partite')&&e.d?` <button class="btn sm ghost" data-a="tr" data-v="${e.d}">Modifica</button>`:'';
     if(e.off)return `<div><span class="tag x">Allenamento annullato</span><div class="evt num" style="text-decoration:line-through;opacity:.6">${e.ini} – ${e.fine}</div>${e.ex&&e.ex.nota?`<div class="mute small">${esc(e.ex.nota)}</div>`:''}${mod}</div>`;
     return `<div><span class="tag">Allenamento</span>${e.ex?'<span class="tag a">Orario speciale</span>':''}<div class="evt num">${e.ini} – ${e.fine}</div><div class="mute small">${esc(g.nome)}${e.ex&&e.ex.nota?' · '+esc(e.ex.nota):' · arrivo entro 20:45'}</div>${goBtn(g)}${mod}</div>`}
-  const z=e.z;return `<div><span class="tag x">Pizza</span><div class="evt">Paga ${esc(P(z.p).sopr)}</div><div class="mute small">${esc(z.why)} · 70 € · 5 mezzi metri</div></div>`;
+  const z=e.z;return `<div><span class="tag x">Pizza</span><div class="evt">${z.colletta?'Colletta':'Paga '+esc(P(z.p).sopr)}</div><div class="mute small">${esc(z.why)} · 70 € · 5 mezzi metri</div></div>`;
 }
 const whenBox=d=>{const x=parse(d);return `<div class="when"><span>${GG[x.getDay()]}</span><b>${x.getDate()}</b><span>${MM[x.getMonth()]}</span></div>`};
 function matchCard(m){return `<div class="ev">${whenBox(m.d)}${evBody({k:'m',m})}</div>`}
@@ -227,7 +229,7 @@ V.home=()=>{
   <h2>Prossima partita</h2>${(()=>{const u=FIP.cl.find(c=>c.sq.startsWith('Univolley'));return u?`<p class="mute" style="margin:-6px 0 10px">In classifica: <b style="color:var(--ink)">${u.pos}° posto · ${u.pt} punti</b> <button class="link" style="display:inline;padding:0;margin:0" data-a="camp">Vedi</button></p>`:''})()}
   <div class="card">${nm?matchCard(nm):'<div class="empty">Nessuna partita in calendario</div>'}</div>
   <h2>Prossima pizza</h2>
-  ${z?`<button class="card ev" style="width:100%;text-align:left" data-a="pztab">${whenBox(z.d)}<div><span class="tag x">${esc(z.why)}</span><div class="evt">Paga ${esc(P(z.p).sopr)}</div><div class="mute small">70 € · 5 mezzi metri</div></div></button>`:'<div class="card empty">Nessuno deve la pizza. Per ora.</div>'}`;
+  ${z?`<button class="card ev" style="width:100%;text-align:left" data-a="pztab">${whenBox(z.d)}<div><span class="tag x">${esc(z.why)}</span><div class="evt">${z.colletta?'Colletta':'Paga '+esc(P(z.p).sopr)}</div><div class="mute small">70 € · 5 mezzi metri</div></div></button>`:'<div class="card empty">Nessuno deve la pizza. Per ora.</div>'}`;
 };
 function myBox(){
   const me=ME();if(me.stato==='fuori')return '';
@@ -287,7 +289,7 @@ V.cal=()=>{
 };
 function summaryRows(){
   const lab={m:'Partita',a:'Allenamento',z:'Pizza'};
-  const desc=e=>e.k==='m'?mTitle(e.m)+' · '+e.ini:e.k==='a'?(e.off?'Allenamento annullato':'Allenamento '+e.ini+' – '+e.fine):'Pizza · paga '+P(e.z.p).sopr;
+  const desc=e=>e.k==='m'?mTitle(e.m)+' · '+e.ini:e.k==='a'?(e.off?'Allenamento annullato':'Allenamento '+e.ini+' – '+e.fine):(e.z.colletta?'Pizza · colletta 5 € a testa':'Pizza · paga '+P(e.z.p).sopr);
   let tE=evs(T),day=T;
   let r1;
   if(tE.length)r1=`<button class="srow" data-a="ev" data-v="${T}|${tE[0].k}"><span class="sk">Oggi</span><span class="sv">${esc(tE.map(desc).join(' · '))}</span><span class="mute">›</span></button>`;
@@ -305,7 +307,7 @@ function weekView(){
   const nowM=new Date().getHours()*60+new Date().getMinutes();
   let g=`<div class="cnav"><button class="nb" data-a="wk" data-v="-1" aria-label="Settimana precedente">‹</button><span class="ttlw">${ttl}</span><button class="nb" data-a="wk" data-v="1" aria-label="Settimana successiva">›</button>${UI.wk?'<button class="today" data-a="wk" data-v="0">Oggi</button>':''}</div>`;
   g+=`<div class="wk"><div class="wg"><div class="dh"></div>${days.map(d=>`<div class="dh ${iso(d)===T?'td':''}">${GG[d.getDay()].slice(0,1)}<b>${d.getDate()}</b></div>`).join('')}`;
-  g+=`<div class="adl">pizza</div>${days.map((d,i)=>`<div class="ad">${E[i].filter(e=>e.k==='z').map(e=>`<button class="chipz" data-a="ev" data-v="${iso(d)}|z">${esc(P(e.z.p).sopr)}</button>`).join('')}</div>`).join('')}`;
+  g+=`<div class="adl">pizza</div>${days.map((d,i)=>`<div class="ad">${E[i].filter(e=>e.k==='z').map(e=>`<button class="chipz" data-a="ev" data-v="${iso(d)}|z">${esc(pzName(e.z))}</button>`).join('')}</div>`).join('')}`;
   g+=`<div class="hrs" style="height:${H}px">${[...Array(h1-h0)].map((_,i)=>i?`<span style="top:${i*PX}px">${h0+i}</span>`:'').join('')}</div>`;
   g+=days.map((d,i)=>{const k=iso(d),td=k===T;
     return `<div class="col ${td?'td':''}" style="height:${H}px;--hh:${PX}px">${E[i].filter(e=>e.k!=='z'&&!e.off).map(e=>{const top=(hm(e.ini)-h0*60)/60*PX,ht=Math.max(34,(hm(e.fine)-hm(e.ini))/60*PX-2);
@@ -368,9 +370,9 @@ function campView(){
 function pizzaView(){
   const pz=S.pizza,ok=can('pizza'),sch=pizzaSched();
   let h='';
-  h+=`<div class="list">${sch.length?sch.map(z=>`<div class="qrow" style="grid-template-columns:auto minmax(0,1fr)">${whenBox(z.d)}<div><div class="evt">${esc(P(z.p).sopr)}</div><span class="tag x">${esc(z.why)}</span>${z.late?'<span class="tag m">Da segnare</span>':''}${z.off?'<span class="tag">Allenamento annullato: cambia data</span>':''}
+  h+=`<div class="list">${sch.length?sch.map(z=>`<div class="qrow" style="grid-template-columns:auto minmax(0,1fr)">${whenBox(z.d)}<div><div class="evt">${esc(pzName(z))}</div><span class="tag x">${esc(z.why)}</span>${z.late?'<span class="tag m">Da segnare</span>':''}${z.off?`<span class="tag">Allenamento annullato</span>${ok?`<button class="btn sm a" style="margin-top:6px" data-a="pshift" data-v="${z.d}">Slitta di una settimana (con le successive)</button>`:''}`:''}
     ${ok?`<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn sm a" data-a="ppaid" data-v="${z.id}">Pagata</button><label class="btn sm ghost" style="position:relative;display:inline-flex;align-items:center;gap:6px">Cambia data<input type="date" value="${z.d}" data-f="pzd" data-id="${z.id}" aria-label="Nuova data" style="position:absolute;inset:0;opacity:0;width:100%;cursor:pointer"></label><button class="btn sm ghost" data-a="pdel" data-v="${z.id}">Togli</button></div>`:''}</div></div>`).join(''):'<div class="empty">Nessuno deve la pizza</div>'}</div>`;
-  h+=`<h2>Già pagate</h2><div class="list">${pz.hist.length?[...pz.hist].reverse().map(x=>`<div class="qrow"><span>${jersey(P(x.p),28)}</span><div><b>${esc(P(x.p).sopr)}</b> <span class="mute small">· ${esc(x.mot)}</span></div><span class="small mute num">${fd(x.d)}</span></div>`).join(''):'<div class="empty">Nessuna</div>'}</div>`;
+  h+=`<h2>Già pagate</h2><div class="list">${pz.hist.length?[...pz.hist].reverse().map(x=>`<div class="qrow"><span>${x.colletta?'<span class="badge J" style="width:28px;height:28px;font-size:13px">€</span>':jersey(P(x.p),28)}</span><div><b>${esc(pzName(x))}</b> <span class="mute small">· ${esc(x.colletta?'5 € a testa':x.mot)}</span></div><span class="small mute num">${fd(x.d)}</span></div>`).join(''):'<div class="empty">Nessuna</div>'}</div>`;
   return h;
 }
 V.team=()=>{
@@ -438,11 +440,16 @@ function assignSheet(pre,mode){
   const seg=(ed?modes.filter(m=>m[0]!=='P'):modes).length>1?`<div class="seg">${(ed?modes.filter(m=>m[0]!=='P'):modes).map(([k,l])=>`<button class="${f.t===k?'on':''}" data-a="ft" data-v="${k}">${l}</button>`).join('')}</div>`:'';
   const chips=`<label class="f">${pz?'Chi paga':'A chi'}${f.p.length?' · '+f.p.length:''}</label><div class="chips">${pl.map(p=>`<button class="chip ${f.p.includes(p.id)?(f.t==='X'?'on':'onJ'):''}" data-a="fp" data-v="${p.id}">${esc(p.sopr)}</button>`).join('')}</div>`;
   if(pz){
-    sheet(`<h1 style="font-size:26px;margin-top:8px">Assegna</h1>${seg}${chips}
-    <label class="f" for="fm">Motivo</label><select id="fm" class="inp" data-f="fm"><option value="">Scegli dal regolamento…</option>${PIZZA_MOT.map(m=>`<option ${m===f.mot?'selected':''}>${esc(m)}</option>`).join('')}</select>
-    <label class="f" for="fpd">Data</label><input id="fpd" type="date" class="inp" value="${f.pd||(f.pd=freeTuesday(T))}" data-f="fpd">
-    ${f.p.length>1?`<div class="note">${f.p.length} pizze: la prima il ${fd(f.pd)}, le altre nei martedì liberi successivi. Le date si possono cambiare dopo.</div>`:''}
-    <button class="btn a" data-a="fsave" ${f.p.length&&f.mot?'':'disabled style="opacity:.4"'}>Aggiungi pizza</button>`);
+    f.pd=f.pd||freeTuesday(T);if(f.shift===undefined)f.shift=true;
+    const busy=S.pizza.due.filter(z=>z.d===f.pd),ready=f.col||(f.p.length&&f.mot);
+    const pchips=`<label class="f">Chi paga${f.p.length?' · '+f.p.length:''}</label><div class="chips"><button class="chip ${f.col?'on':''}" data-a="fcol">Colletta · 5 € a testa</button>${pl.map(p=>`<button class="chip ${f.p.includes(p.id)?'onJ':''}" data-a="fp" data-v="${p.id}">${esc(p.sopr)}</button>`).join('')}</div>`;
+    const n=f.col?1:f.p.length;
+    sheet(`<h1 style="font-size:26px;margin-top:8px">Assegna</h1>${seg}${pchips}
+    ${f.col?'':`<label class="f" for="fm">Motivo</label><select id="fm" class="inp" data-f="fm"><option value="">Scegli dal regolamento…</option>${PIZZA_MOT.map(m=>`<option ${m===f.mot?'selected':''}>${esc(m)}</option>`).join('')}</select>`}
+    <label class="f" for="fpd">Data</label><input id="fpd" type="date" class="inp" value="${f.pd}" data-f="fpd">
+    ${busy.length?`<label class="set" style="padding:12px 0 0;align-items:flex-start"><span>Il ${fd(f.pd)} c'è già ${esc(busy.map(pzName).join(', '))}: <b>fai slittare di una settimana</b> questa e le pizze successive</span><input type="checkbox" class="sw" data-f="fsh" ${f.shift?'checked':''}></label>`:''}
+    ${n>1?`<div class="note">${n} pizze: la prima il ${fd(f.pd)}, le altre nei martedì successivi${busy.length&&f.shift?'; quelle già in calendario slittano':''}.</div>`:''}
+    <button class="btn a" data-a="fsave" ${ready?'':'disabled style="opacity:.4"'}>${f.col?'Aggiungi colletta':'Aggiungi pizza'}</button>`);
     return;
   }
   const cats=S.cats.filter(c=>c.t===f.t),cat=S.cats.find(c=>c.id===f.c),groups=[...new Set(cats.map(c=>c.g))];
@@ -511,13 +518,18 @@ const A={
   player:v=>playerSheet(v),entry:v=>entrySheet(v),close:()=>close(),
   assign:v=>{const [p,m]=(v||'').split('|');UI.form=null;assignSheet(p||null,m||null)},
   ft:v=>{const f=UI.form;f.t=v;f.c='';f.q=1;f.mot='';if(v==='P')f.p=f.p.filter(id=>!P(id).staff);else f.p=f.p.filter(id=>P(id).stato!=='fuori');assignSheet()},
-  fp:v=>{const f=UI.form,a=f.p;if(f.edit){f.p=[v]}else{a.includes(v)?a.splice(a.indexOf(v),1):a.push(v)}assignSheet()},
+  fcol:()=>{const f=UI.form;f.col=!f.col;if(f.col)f.p=[];assignSheet()},
+  pshift:v=>act('pizza_shift',{d:v},['Fatto',' Le pizze da quella data in poi sono slittate di una settimana.']),
+  fp:v=>{const f=UI.form,a=f.p;if(f.t==='P')f.col=false;if(f.edit){f.p=[v]}else{a.includes(v)?a.splice(a.indexOf(v),1):a.push(v)}assignSheet()},
   fq:v=>{UI.form.q=Math.max(1,UI.form.q+Number(v));assignSheet()},
-  fsave:async()=>{const f=UI.form;if(!f.p.length)return;
+  fsave:async()=>{const f=UI.form;if(!f.p.length&&!f.col)return;
     if(f.t==='P'){
+      const pd=f.pd||freeTuesday(T),shift=!!f.shift;
+      if(f.col){if(await act('pizza_add',{colletta:true,d:pd,shift})){close();toast('Fatto',` Colletta il ${fd(pd)}: 5 € a testa`)}return}
       if(!f.mot)return;let ok=0;
-      const dates=[f.pd||freeTuesday(T)];for(let i=1;i<f.p.length;i++)dates.push(freeTuesday(iso(add(parse(dates[i-1]),1)),dates));
-      for(let i=0;i<f.p.length;i++){if(await act('pizza_add',{p:f.p[i],mot:f.mot,d:dates[i]}))ok++;else break}
+      const dates=[pd];
+      for(let i=1;i<f.p.length;i++)dates.push(shift?nextTue(dates[i-1]):freeTuesday(iso(add(parse(dates[i-1]),1)),dates));
+      for(let i=0;i<f.p.length;i++){if(await act('pizza_add',{p:f.p[i],mot:f.mot,d:dates[i],shift}))ok++;else break}
       if(ok){const names=f.p.slice(0,ok).map(id=>P(id).sopr).join(', ');close();toast('Fatto',` ${names}: pizza (${f.mot})`)}
       return;
     }
@@ -591,6 +603,7 @@ document.addEventListener('change',e=>{
   else if(k==='fd')UI.form.d=t.value;
   else if(k==='fm'){UI.form.mot=t.value;assignSheet()}
   else if(k==='fpd'){UI.form.pd=t.value;assignSheet()}
+  else if(k==='fsh'){UI.form.shift=t.checked}
   else if(k==='pzd'&&t.value){act('pizza_date',{id:t.dataset.id,d:t.value},['Fatto',' Nuova data: '+fd(t.value)])}
   else if(k==='stato'){const id=t.dataset.p;act('stato_set',{p:id,stato:t.value}).then(()=>playerSheet(id))}
   else if(k==='pushpref'){const mine=(S.push||[]).find(s=>s.endpoint===PUSH.endpoint);if(mine)act('push_prefs',{endpoint:PUSH.endpoint,prefs:{...mine.prefs,[t.dataset.k]:t.checked}})}

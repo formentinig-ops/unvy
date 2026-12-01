@@ -85,7 +85,10 @@ L'anteprima usa `scripts/preview_mock.js` (finto backend in memoria): niente PIN
 - Stato partecipazione: `gioca`, `esonerato` (quota 150 €, resta in classifica), `fuori` (staff). Le multe si pagano a fine anno, fuori dall'app.
 - **Pizza**: di solito il martedì dopo l'allenamento, 70 €. Solo per motivi del regolamento (compleanno, laurea, esordio, assenza a partita…).
   **Ogni pizza ha la sua data** (`pizza_due.d`), scelta con il calendario quando si aggiunge (proposta: primo martedì libero) e modificabile
-  ("Cambia data", azione `pizza_date`). Le date non scalano da sole: se l'allenamento è annullato l'app lo segnala e la data si cambia a mano.
+  ("Cambia data", azione `pizza_date`). Se si inserisce in un martedì già occupato, l'opzione (spuntata di default) fa **slittare di una
+  settimana quella e le pizze successive del martedì** (`_pizza_shift`, salta i martedì con allenamento annullato); senza spunta → due pizze lo stesso giorno.
+  Se l'allenamento è annullato l'app avvisa e offre "Slitta di una settimana" (azione `pizza_shift`).
+  **Colletta**: pizza senza persona (`colletta = true`, `p` nullo), 5 € a testa; il promemoria delle 10 va a tutti.
   Notifiche: sera prima a tutti (dalle 18), alle 10 del giorno solo a chi la porta. Nessuna rotazione.
 - Allenamenti: lun 20:30–22:30, mar 20:45–22:45, gio 20:30–22:30, nella palestra di casa (la prima in `fipav.json`, campo `home`).
 
